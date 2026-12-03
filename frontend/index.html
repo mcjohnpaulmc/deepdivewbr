@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campaign Intelligence</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="app.css">
+<script src="screens.js" defer></script>
+<script src="admin.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<div id="signin" class="signin hidden">
+  <div class="signin-card">
+    <div class="logo big">CI</div>
+    <h1>Campaign Intelligence</h1>
+    <p class="muted">Sign in with your Mobius Google Workspace account.</p>
+    <div id="signin-msg"></div>
+    <a class="btn pri wide" href="/api/v1/auth/google/start">Sign in with Google</a>
+    <p class="muted small" id="dev-link"></p>
+  </div>
+</div>
+<div class="app hidden" id="shell">
+  <aside class="side" id="side" aria-label="Main menu">
+    <div class="brand"><div class="logo">CI</div><div><b>Campaign Intelligence</b><span>Mobius · v1.6.1</span></div><button class="pin" id="pin" type="button" title="Keep the menu open ([)" aria-pressed="false" data-act="pin">Pin</button></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="sidefoot" id="sidefoot">Data store: Google Sheets</div>
+  </aside>
+  <main class="main">
+    <div class="top">
+      <div class="crumb"><span id="crumbWs">Workspace</span><b id="crumbTitle">My Workspace</b></div>
+      <span class="wsbadge" id="wsBadge">Workspace</span>
+      <div class="grow"></div>
+      <span class="fyw" id="fyw" title="Financial year April–March · weeks Monday–Sunday · week 1 starts 1 April"></span>
+      <div class="user"><div class="avatar" id="avatar">–</div><div><b id="uname"></b><small id="urole"></small></div></div>
+      <button class="btn ghost sm" type="button" data-act="logout">Sign out</button>
+    </div>
+    <div class="filters" id="filters"></div>
+    <div class="content"><section class="view on" id="view" aria-live="polite"></section></div>
+  </main>
+</div>
+<div id="modal"></div>
+<div class="toast" id="toast" role="status"></div>
+</body>
+</html>

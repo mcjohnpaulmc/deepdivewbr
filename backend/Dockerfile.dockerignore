@@ -1,0 +1,18 @@
+# Build context is the repo root; only backend/ and frontend/ are needed.
+deploy
+docs
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.venv
+backend/tests
+backend/build
+**/*.egg-info
+**/*.env
+**/.env*
+**/*.pem
+**/*.json.key
+**/*.tfstate*
+**/.terraform

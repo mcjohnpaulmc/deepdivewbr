@@ -1,0 +1,27 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$CI_DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 26MB
+	}
+	# Replace any client-supplied forwarding headers so the app sees only the real peer address (last XFF entry).
+	reverse_proxy api:8000 {
+		header_up -X-Forwarded-For
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+		transport http {
+			read_timeout 120s
+		}
+	}
+	header {
+		-Server
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+	}
+	log {
+		output stdout
+		format json
+	}
+}

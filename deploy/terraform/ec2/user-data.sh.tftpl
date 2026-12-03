@@ -1,0 +1,63 @@
+#!/bin/bash
+# First-boot setup: Docker + Compose, app files, automatic security updates, start the stack.
+set -euo pipefail
+dnf -y update --security
+dnf -y install docker dnf-automatic
+sed -i 's/^upgrade_type.*/upgrade_type = security/; s/^apply_updates.*/apply_updates = yes/' /etc/dnf/automatic.conf
+systemctl enable --now dnf-automatic.timer docker
+mkdir -p /usr/local/lib/docker/cli-plugins
+COMPOSE_URL="https://github.com/docker/compose/releases/download/${compose_version}/docker-compose-linux-x86_64"
+curl -fsSL "$COMPOSE_URL" -o /tmp/docker-compose
+(cd /tmp && echo "${compose_sha256}  docker-compose" | sha256sum -c -)   # pinned hash: refuse a corrupted or swapped binary
+install -m 0755 /tmp/docker-compose /usr/local/lib/docker/cli-plugins/docker-compose
+
+# Instance-metadata firewall: only the api/worker/beat containers (fixed IPs in docker-compose.yml) may read role credentials.
+cat > /usr/local/sbin/ci-imds-firewall <<'FW'
+#!/bin/bash
+set -e
+iptables -C DOCKER-USER -s 172.31.251.0/24 -d 169.254.169.254 -j DROP 2>/dev/null && exit 0
+iptables -I DOCKER-USER -s 172.31.251.0/24 -d 169.254.169.254 -j DROP
+for ip in 172.31.251.10 172.31.251.11 172.31.251.12; do iptables -I DOCKER-USER -s $ip -d 169.254.169.254 -j ACCEPT; done
+FW
+chmod 0750 /usr/local/sbin/ci-imds-firewall
+cat > /etc/systemd/system/ci-imds-firewall.service <<'UNIT'
+[Unit]
+Description=Restrict container access to instance metadata
+After=docker.service
+Requires=docker.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ci-imds-firewall
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target
+UNIT
+dnf -y install iptables-nft
+systemctl daemon-reload && systemctl enable --now ci-imds-firewall
+
+install -d -m 0750 /opt/ci
+echo '${compose}'   | base64 -d > /opt/ci/docker-compose.yml
+echo '${caddyfile}' | base64 -d > /opt/ci/Caddyfile
+echo '${app_env}'   | base64 -d > /opt/ci/app.env
+chmod 0640 /opt/ci/app.env
+cat > /opt/ci/.env <<ENV
+CI_IMAGE=${image}
+CI_DOMAIN=${domain}
+ACME_EMAIL=${acme_email}
+AWS_REGION=${region}
+ENV
+
+cat > /opt/ci/deploy.sh <<'SH'
+#!/bin/bash
+# Pull the configured image and (re)start the stack. Usage: /opt/ci/deploy.sh [image-tag]
+set -euo pipefail
+cd /opt/ci
+if [ -n "$${1:-}" ]; then sed -i "s#^CI_IMAGE=\(.*\):.*#CI_IMAGE=\1:$1#" .env; fi
+. ./.env
+aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "${registry}"
+docker compose pull
+docker compose up -d --remove-orphans
+docker image prune -f
+SH
+chmod 0750 /opt/ci/deploy.sh
+/opt/ci/deploy.sh || echo "First deploy failed (image not pushed yet?). Push the image, then run /opt/ci/deploy.sh via Session Manager."
