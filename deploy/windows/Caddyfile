@@ -1,0 +1,28 @@
+# HTTPS reverse proxy for the Windows deployment. CI_DOMAIN, CI_UPSTREAM and ACME_EMAIL are set by ecosystem.config.cjs.
+{
+	email {$ACME_EMAIL}
+}
+
+{$CI_DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 26MB
+	}
+	# Replace any client-supplied forwarding headers: the app trusts only the LAST X-Forwarded-For entry (rate limits, audit log).
+	reverse_proxy {$CI_UPSTREAM} {
+		header_up -X-Forwarded-For
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+		transport http {
+			read_timeout 120s
+		}
+	}
+	header {
+		-Server
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+	}
+	log {
+		output stdout
+		format json
+	}
+}
