@@ -1,8 +1,10 @@
 <#
  First-time setup on a Windows server. Run from anywhere:   powershell -ExecutionPolicy Bypass -File deploy\windows\install.ps1
- Add -OpenFirewall (admin) to allow inbound 80/443. Safe to re-run.
+ This only installs the app itself (api, worker, beat) — it does not run or
+ install a reverse proxy. Put this server's existing reverse proxy (IIS, nginx,
+ whatever already fronts every other app here) in front of 127.0.0.1:$env:CI_PORT
+ (default 8444). See deploy\windows\README.md's "Reverse proxy" section.
 #>
-param([switch]$OpenFirewall)
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $backend = Join-Path $root "backend"
@@ -12,7 +14,6 @@ function Need($cmd, $hint) { if (-not (Get-Command $cmd -ErrorAction SilentlyCon
 $missing = $false
 Need "node"   "winget install OpenJS.NodeJS.LTS"
 Need "pm2"    "npm install -g pm2"
-Need "caddy"  "winget install Caddy.Caddy"
 Need "ffmpeg" "winget install Gyan.FFmpeg (needed for recording transcription)"
 if ($missing) { Write-Warning "Install the tools above (then open a NEW terminal so PATH updates) and re-run." }
 
@@ -36,11 +37,6 @@ if (-not (Test-Path $envFile)) {
 icacls $envFile /inheritance:r /grant:r "Administrators:F" "SYSTEM:F" "${env:USERNAME}:F" | Out-Null
 Write-Host "Restricted $envFile to Administrators, SYSTEM and $env:USERNAME."
 
-if ($OpenFirewall) {
-  New-NetFirewallRule -DisplayName "Campaign Intelligence HTTP/HTTPS" -Direction Inbound -Protocol TCP -LocalPort 80,443 -Action Allow -ErrorAction SilentlyContinue | Out-Null
-  Write-Host "Opened inbound 80/443. Port 8444 and Redis stay closed."
-}
-
 Write-Host @"
 
 Next:
@@ -49,4 +45,8 @@ Next:
      .venv\Scripts\python -m app.cli check-config
      .venv\Scripts\python -m app.cli bootstrap --admin-email <admin@yourdomain>
   3. pm2 start $PSScriptRoot\ecosystem.config.cjs ; pm2 save
+  4. Point your reverse proxy at 127.0.0.1:`$env:CI_PORT (default 8444) — see
+     deploy\windows\README.md's "Reverse proxy" section and iis-web.config.example.
+     Keep port 8444 and Redis closed to the network; only the proxy's 80/443
+     need to be reachable, and those are almost certainly open already.
 "@

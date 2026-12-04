@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  IIS reverse proxy for Campaign Intelligence, to use in place of Caddy.
+  ========================================================================
+  Copy as "web.config" into the physical path of an IIS site bound to your
+  public hostname (port 80 + 443, with your TLS certificate on the 443
+  binding — the same way every other reverse-proxied app on this server is
+  set up). The app itself stays on loopback; this is the only public face.
+
+  Prerequisites (once per server, if not already present):
+    - URL Rewrite Module 2.x
+    - Application Request Routing (ARR) 3.x, with its proxy enabled:
+        IIS Manager -> server node -> Application Request Routing Cache
+        -> Server Proxy Settings -> Enable proxy -> Apply
+
+  Change the port below (8444) if CI_PORT was set to something else when
+  starting pm2.
+
+  Why the serverVariables block matters, not just boilerplate:
+  the app trusts the LAST entry of X-Forwarded-For for rate limiting and the
+  audit log (see backend/app/api/deps.py), and infers https for cookies/CSRF
+  from CI_BASE_URL rather than the live request — but a proxy that merely
+  forwards a client-supplied X-Forwarded-For unchanged would let a malicious
+  client spoof its own address. IIS's rewrite `<set>` action REPLACES the
+  outgoing header value (it does not append to whatever the client sent),
+  which is the same behavior Caddy's `header_up -X-Forwarded-For` +
+  `header_up X-Forwarded-For {remote_host}` pair gave before. Don't drop this
+  block when adapting the file.
+-->
+<configuration>
+  <system.webServer>
+
+    <httpProtocol>
+      <customHeaders>
+        <remove name="X-Powered-By" />
+        <remove name="Server" />
+      </customHeaders>
+    </httpProtocol>
+
+    <!-- Matches CI_MAX_UPLOAD_MB / CI_MAX_VIDEO_MB — raise this if those are raised. -->
+    <security>
+      <requestFiltering removeServerHeader="true">
+        <requestLimits maxAllowedContentLength="2147483648" />
+      </requestFiltering>
+    </security>
+
+    <httpErrors existingResponse="PassThrough" />
+
+    <rewrite>
+      <rules>
+        <rule name="ProxyToCampaignIntelligence" stopProcessing="true">
+          <match url="(.*)" />
+          <action type="Rewrite" url="http://127.0.0.1:8444/{R:1}" />
+          <serverVariables>
+            <set name="HTTP_X_FORWARDED_HOST"  value="{HTTP_HOST}" />
+            <set name="HTTP_X_FORWARDED_PROTO" value="https" />
+            <set name="HTTP_X_FORWARDED_FOR"   value="{REMOTE_ADDR}" />
+          </serverVariables>
+        </rule>
+      </rules>
+      <!--
+        If IIS refuses to start the site with "The attribute 'name' has an
+        invalid value" for one of the server variables above, that name isn't
+        in this server's variable allowlist yet — add it once, in
+        applicationHost.config (or via IIS Manager at the server level, not
+        per-site), then it applies to every site including this one:
+          <rewrite>
+            <allowedServerVariables>
+              <add name="HTTP_X_FORWARDED_HOST" />
+              <add name="HTTP_X_FORWARDED_PROTO" />
+              <add name="HTTP_X_FORWARDED_FOR" />
+            </allowedServerVariables>
+          </rewrite>
+      -->
+    </rewrite>
+
+  </system.webServer>
+</configuration>

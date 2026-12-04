@@ -120,7 +120,8 @@ def rate(ctx: Ctx, key: str, limit: int, window_s: int = 60) -> None:
 
 
 def client_ip(request: Request) -> str:
-    # Our proxy (Caddy or the ALB) appends the connecting client's address as the LAST X-Forwarded-For entry;
+    # Our proxy (IIS, the ALB, or whatever fronts this app) sets the connecting client's
+    # address as the LAST X-Forwarded-For entry, replacing anything the client sent;
     # earlier entries can be forged by the client, so they are ignored.
     fwd = request.headers.get("x-forwarded-for", "")
     return (fwd.split(",")[-1].strip() if fwd else (request.client.host if request.client else ""))[:64]
