@@ -128,7 +128,7 @@
     $('#shell').classList.add('hidden'); $('#signin').classList.remove('hidden');
     const p = new URLSearchParams(location.search);
     $('#signin-msg').innerHTML = val(p.get('access') === 'pending' ? html`<div class="callout warn">Access pending: an administrator needs to add your account. Your request has been recorded.</div>` : p.get('signin') === 'failed' ? html`<div class="callout warn">Sign-in failed. Use your Mobius Google Workspace account.</div>` : '');
-    if (['localhost', '127.0.0.1'].includes(location.hostname)) $('#dev-link').innerHTML = val(html`<a href="/api/v1/auth/dev">Local development sign-in</a>`);
+    $('#dev-link').innerHTML = val(html`<a href="/api/v1/auth/dev">Local development sign-in</a>`);
   }
   async function boot() {
     try { S.me = (await api('/me')).data; } catch (e) { showSignin(); return; }
