@@ -60,7 +60,16 @@ def revoked_key(csrf: str) -> str:
     return "revoked:" + hashlib.sha256(csrf.encode()).hexdigest()
 
 
+DEMO_USER_ID = "USR-000001"  # Platform Admin seed user; used only when CI_DEV_MODE skips sign-in entirely.
+
+
 def current_user(request: Request, ctx: Ctx = Depends(get_ctx)) -> CurrentUser:
+    if ctx.settings.dev_mode and not ctx.settings.is_production:
+        demo = ctx.t("Users").get(DEMO_USER_ID)
+        if demo is not None:
+            user = load_current(ctx, demo["user_id"], demo["session_version"], session_id="dev-demo")
+            request.state.user = user
+            return user
     token = request.cookies.get(ctx.settings.session_cookie_name, "")
     if not token:
         raise AppError(ErrorCode.NOT_AUTHENTICATED, "Please sign in")
